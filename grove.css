@@ -138,3 +138,9 @@
 #grove.gv-shoot .gv-land{width:min(100%,calc((100dvh - 72px) * 1.77777))}
 #grove.gv-shoot .gv-stage{outline:0}
 #grove.gv-shoot .gv-photo{display:flex;justify-content:center;gap:8px;margin-bottom:env(safe-area-inset-bottom)}
+/* Keep the animated landscape separate from the stationary catalogue.
+   The garden is opaque and doesn't need to blur what's behind the dialog. */
+#grove::backdrop{backdrop-filter:none}
+#grove .gv-shelf{isolation:isolate;transform:translateZ(0)}
+#grove .gv-shop img{filter:none}
+#grove .gv-shop .locked img{filter:none;opacity:.62}
