@@ -21,7 +21,9 @@ h1,#brand{text-transform:uppercase;letter-spacing:.045em;font-size:min(7vw,125px
 .subtitle{display:flex;align-items:center;justify-content:center;gap:14px;letter-spacing:.36em;font-size:clamp(10px,1vw,17px);margin-top:12px}
 .subtitle:before,.subtitle:after{content:'';width:17%;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
 .subtitle:after{transform:scaleX(-1)}
-#saga{max-width:min(86vw,410px);margin:clamp(22px,6vh,70px) auto 28px;color:#eff4df;font-size:clamp(17px,1.5vw,25px);line-height:1.5;font-style:italic}
+#menu .dedication{margin:clamp(7px,1.8vh,19px) auto 0;font:italic clamp(17px,1.5vw,24px)/1.25 Georgia,serif;color:#fff3d9;text-shadow:0 1px 5px #000}
+.dedication span{font:normal .9em "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;color:#ff565e}
+#saga{max-width:min(86vw,410px);margin:clamp(12px,3vh,36px) auto 28px;color:#eff4df;font-size:clamp(17px,1.5vw,25px);line-height:1.5;font-style:italic}
 .cta{display:block;position:relative;margin:12px auto;width:min(300px,80vw);min-height:58px;background:linear-gradient(#ffebae,#d9ac64);color:#18261e;text-shadow:none;font-size:21px;clip-path:polygon(0 50%,6% 0,94% 0,100% 50%,94% 100%,6% 100%)}
 .cta:after{position:absolute;content:"";inset:4px 14px;border-block:1px solid #6449238c;pointer-events:none}
 .cta:before{content:"✧";padding-right:10px}
