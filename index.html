@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#061c1d">
+<title>Thornwake · Le réveil du bois</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="sigil.svg">
+</head>
+<body>
+<div class="land"></div>
+<canvas id="dust" aria-hidden="true"></canvas>
+<nav>
+<button id="sound" aria-label="Son" title="Son"></button>
+<button id="help" aria-label="Règles" title="Règles">?</button>
+<button id="pause" aria-label="Pause" title="Pause" hidden>Ⅱ</button>
+</nav>
+<main id="menu" hidden>
+<img class="crest" src="sigil.svg" alt="">
+<h1>Thornwake</h1>
+<div class="subtitle">Le réveil du bois</div>
+<p id="saga"></p>
+<div id="start"></div>
+<button class="sub" id="garden"></button>
+<div id="best"></div>
+</main>
+<main id="play" hidden>
+<section id="hud">
+<div id="brand"><img src="sigil.svg" alt="">Thornwake</div>
+<div class="chapter"><span id="level"></span><span id="route"></span></div>
+<div class="headline"><h2 id="name"></h2><div class="turns"><strong id="moves"></strong>coups</div></div>
+<div id="goals"></div>
+<div id="actions">
+<button id="magic"><i></i><img src="sigil.svg" alt=""><span>Éclosion<small id="charge"></small></span></button>
+<button id="relics"></button>
+</div>
+<div id="tip"></div>
+</section>
+<div class="frame">
+<canvas id="board" width="980" height="980" tabindex="0" aria-label="Grille de sept par sept. Flèches et Entrée ou glisser pour jouer."></canvas>
+<div id="toast" role="status"></div>
+</div>
+</main>
+<dialog id="modal"></dialog>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body></html>
