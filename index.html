@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#061c1d">
 <title>Thornwake · Le réveil du bois</title>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="grove.css">
 <link rel="icon" href="sigil.svg">
 </head>
 <body>
@@ -22,6 +23,7 @@
 <div class="subtitle">Le réveil du bois</div>
 <p id="saga"></p>
 <div id="start"></div>
+<button class="grove-link" id="visit-grove" data-grove-open>Mon jardin</button>
 <button class="sub" id="garden"></button>
 <div id="best"></div>
 </main>
@@ -31,6 +33,7 @@
 <div class="chapter"><span id="level"></span><span id="route"></span></div>
 <div class="headline"><h2 id="name"></h2><div class="turns"><strong id="moves"></strong>coups</div></div>
 <div id="goals"></div>
+<div class="points"><span>Score</span><strong id="points"></strong></div>
 <div id="actions">
 <button id="magic"><i></i><img src="sigil.svg" alt=""><span>Éclosion<small id="charge"></small></span></button>
 <button id="relics"></button>
@@ -38,11 +41,34 @@
 <div id="tip"></div>
 </section>
 <div class="frame">
+<svg class="borders" viewBox="0 0 1000 1000" aria-hidden="true">
+<defs>
+<linearGradient id="frameGold" x1="0" x2="0.7" y1="0" y2="1"><stop stop-color="#fff5c3"/><stop offset="0.5" stop-color="#bd854c"/><stop offset="1" stop-color="#ffeac1"/></linearGradient>
+<linearGradient id="frameJade" x2="1" y2="0.4"><stop stop-color="#a8f3c9"/><stop offset="0.65" stop-color="#398673"/><stop offset="1" stop-color="#0a3735"/></linearGradient>
+<g id="vine" fill="url(#frameGold)">
+<path d="M-21 -10Q30 -31 69 -17T190 -12C86 -6 106 -37 -21 0Z"/>
+<path d="M9 -11Q42 -49 102 -18Q58 -31 37 -9Q81 -26 99 -5Q60 -17 9 -11Z" fill="url(#frameJade)" stroke="#d4ab67" stroke-width="1.5"/>
+<path d="M61 -29Q94 -46 131 -20Q92 -34 61 -29M98 -20Q146 -14 158 -28Q143 -7 98 -20M162 -16L179 -21L212 -13L179 -11Z"/>
+<path d="M222 -14l8 -5 8 5-8 5Z"/>
+</g>
+<g id="floret">
+<use href="#vine"/><use href="#vine" transform="rotate(90) scale(1 -1)"/>
+<path d="M-32 -32L3 -26L19 -11L2 2L-11 19L-26 3Z" fill="#133a31" stroke="url(#frameGold)" stroke-width="3"/>
+<path d="M-29 -29Q10 -23 2 2Q-22 11 -29 -29" fill="url(#frameGold)"/>
+<path d="M-21 -21Q6 -16 -2 -2Q-16 6 -21 -21" fill="url(#frameJade)"/>
+<circle cx="-12" cy="-12" r="3" fill="#eaffce"/>
+</g>
+</defs>
+<use href="#floret"/><use href="#floret" transform="translate(1000 0) rotate(90)"/>
+<use href="#floret" transform="translate(1000 1000) rotate(180)"/><use href="#floret" transform="translate(0 1000) rotate(-90)"/>
+</svg>
 <canvas id="board" width="980" height="980" tabindex="0" aria-label="Grille de sept par sept. Flèches et Entrée ou glisser pour jouer."></canvas>
 <div id="toast" role="status"></div>
 </div>
 </main>
 <dialog id="modal"></dialog>
 <script src="art.js"></script>
+<script src="grove-art.js"></script>
+<script src="grove.js"></script>
 <script src="game.js"></script>
 </body></html>

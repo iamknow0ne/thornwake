@@ -28,8 +28,10 @@ const perks=[
 const key='thornwake.v1';
 let data={sound:true,seeds:0,best:0,wins:0,perks:[0,0,0],run:null},storage=true;
 try{Object.assign(data,JSON.parse(localStorage.getItem(key)))}catch{storage=false}
+let visiting=false,hover=-1;
 let r=data.run, playing=false,busy=false,armed=false,selected=-1,focus=-1,hint=[],drag,anim=null,flakes=[],idle=0,lastDraw=0,ac;
 function save(){try{localStorage.setItem(key,JSON.stringify(data))}catch{storage=false}}
+window.Grove?.init(data,save);
 function tone(f,d=.12,g=.045,end=f*1.6){
  if(!data.sound)return;
  try{
@@ -87,13 +89,13 @@ function enter(){
  r.thorns=shuffle(ids.slice()).slice(0,r.goals.find(g=>g.t===6)?.n||0);
  r.moves=[12,15,14,17,16,18,18][k]+data.perks[0]+(has(1)?2:0)-(r.hard?2:0);
  r.charge=has(4)?cap():data.perks[1]*5;
- r.used=false;r.water=0;r.status='play';r.choices=[];
+ r.used=false;r.water=0;r.status='play';r.choices=[];r.groveReward='';
  fresh();
  shuffle(ids.slice()).slice(0,(k===0?data.perks[2]:0)+(has(7)?2:0)).forEach((i,j)=>r.b[i].s=j%2?'v':'h');
  save();resume()
 }
 function resume(){
- modal.close();playing=true;busy=armed=false;focus=selected=-1;drag=null;anim=null;flakes=[];hint=[];idle=performance.now();
+ modal.close();playing=true;busy=armed=false;focus=selected=-1;drag=null;hover=-1;anim=null;flakes=[];hint=[];idle=performance.now();
  $('menu').hidden=true;$('play').hidden=$('pause').hidden=false;document.body.classList.add('ingame');
  $('level').textContent=(r.hard?'Éclipse':'Clairière')+' 0'+(r.level+1)+' / 07';
  $('name').textContent=places[r.level];
@@ -104,6 +106,9 @@ function resume(){
  if(r.status==='lost'||r.status==='won')end()
 }
 function hud(){
+ const score=$('points'),value=r.score.toLocaleString('fr-FR')+' pts';
+ if(!reduced&&score.textContent&&score.textContent!==value)score.animate([{color:'#fff',textShadow:'0 0 15px #8affbb'},{color:'#e4c58e'}],{duration:420});
+ score.textContent=value;
  $('moves').textContent=r.moves;$('moves').className=r.moves<4?'low':'';
  for(const {t,n,got} of r.goals){
   $('g'+t).textContent=got>=n?'✓':got+' / '+n;
@@ -119,9 +124,11 @@ function complete(){
  return r.goals.every(g=>g.got>=g.n)
 }
 function finish(){
+ if(r.status!=='play')return;
  if(complete()){
   const award=(r.hard?2:1)+(r.level===6?3:0);
   data.seeds+=award;r.earned+=award;
+  r.groveReward=window.Grove?.award(r.level,r.hard,r.moves)||'';
   data.best=Math.max(data.best,r.level+1);r.score+=r.moves*50;
   if(r.level===6){r.status='won';data.wins++}
   else{
@@ -140,7 +147,7 @@ function tween(kind,ms,params={}){
  return new Promise(resolve=>{anim={kind,duration:reduced?18:ms,at:performance.now(),p:0,resolve,...params}})
 }
 async function turn(i,j,spell=false){
- if(busy||!playing||modal.open||r.status!=='play')return;
+ if(busy||!playing||visiting||modal.open||r.status!=='play')return;
  if(spell?r.charge<cap():!r.moves||dist(i,j)!==1)return;
  busy=true;armed=false;selected=-1;hint=[];idle=performance.now();
  let hits=new Set(),target=-1;
@@ -176,11 +183,17 @@ async function turn(i,j,spell=false){
    seq.forEach(n=>{hits.add(n);covered.add(n)})
   }
   if(!hits.size)break;
+  const rays=[];
+  if(spell&&!depth){
+   rays.push({n:i,kind:'spell'});
+   if(has(5))rays.push({n:i,kind:'cross'})
+  }
   let blasted=0;
   // Set iteration includes newly struck special plants and triggers each only once.
   for(const n of hits){
    let s=r.b[n].s;if(!s)continue;
    blasted++;
+   rays.push({n,kind:s,color:target>=0?target:r.b[n].t});
    if(s==='burst')around(n).forEach(h=>hits.add(h));
    else for(const h of ids){
     if(((s==='h'||s==='cross')&&row(h)===row(n))||((s==='v'||s==='cross')&&col(h)===col(n))||(s==='all'&&r.b[h].t===(target>=0?target:r.b[n].t)))hits.add(h)
@@ -191,6 +204,7 @@ async function turn(i,j,spell=false){
   r.thorns=r.thorns.filter(n=>!broken.includes(n));
   const counts=Array(8).fill(0);
   for(const n of hits){counts[r.b[n].t]++;burst(n,r.b[n].t)}
+  for(const n of broken)burst(n,6);
   counts[6]=broken.length*(has(2)?2:1);counts[7]=hits.size;
   r.score+=hits.size*depth*10;
   for(const g of r.goals){
@@ -202,10 +216,10 @@ async function turn(i,j,spell=false){
   r.water%=4;
   if(has(3)&&depth===3)r.moves++;
   if(has(11)&&!r.used&&found.some(l=>l.seq.length>=5)){r.moves+=3;r.used=true;toast('+3 coups')}
-  else if(depth>1)toast('Cascade × '+depth);
+  else if(depth>1)toast('Cascade × '+depth+'  ·  +'+hits.size*depth*10);
   else if(make.size)toast('Floraison !');
   tone(blasted?185:340+depth*56,.24,.085,blasted?85:770+depth*75);
-  hud();await tween('pop',185,{hits});
+  hud();await tween('pop',rays.length?238:185,{hits,rays});
   for(const n of hits)r.b[n]=make.has(n)?{t:r.b[n].t,s:make.get(n)}:null;
   const fall=Array(49).fill(0);
   for(let x=0;x<N;x++){
@@ -224,56 +238,93 @@ async function turn(i,j,spell=false){
 }
 function burst(n,t){
  if(reduced)return;
- for(let a=0;a<11;a++){
-  const theta=Math.random()*Math.PI*2,f=1+Math.random()*5;
-  flakes.push({x:(col(n)+.5)*T,y:(row(n)+.5)*T,vx:f*Math.cos(theta),vy:f*Math.sin(theta)-1,color:a%2?palette[t]:'#ffecac',life:1,w:3+Math.random()*6})
+ const at=performance.now();
+ for(let a=0;a<9;a++){
+  const theta=(a+Math.random())*.698,f=70+Math.random()*106;
+  flakes.push({x:(col(n)+.5)*T,y:(row(n)+.5)*T,vx:f*Math.cos(theta),vy:f*Math.sin(theta)-73,color:a%3?palette[t]:'#ffecac',star:a%3===0,at,life:375+Math.random()*180,w:6+Math.random()*10})
  }
 }
 function toast(message){
  const t=$('toast');t.textContent=message;
  t.getAnimations().forEach(a=>a.cancel());
- t.animate([{opacity:0,translate:'0 15px'},{opacity:1,translate:'0 0',offset:.2},{opacity:1,translate:'0 -8px',offset:.65},{opacity:0,translate:'0 -23px'}],{duration:760})
+ t.animate(reduced?[{opacity:1},{opacity:1}]:[{opacity:0,translate:'0 10px'},{opacity:1,translate:'0 0',offset:.2},{opacity:1,translate:'0 -6px',offset:.68},{opacity:0,translate:'0 -17px'}],{duration:900})
+}
+function light(c,x,y,size,color='#fffbdf'){
+ c.save();c.translate(x,y);c.scale(size,size);c.fillStyle=color;c.fill(sparkle);c.restore()
+}
+function rays(c,p){
+ // Sweep along the axes of line blooms, or trace arcs to the targeted species.
+ const reach=1-(1-p)**3;
+ c.save();c.globalAlpha=Math.sin(Math.PI*p)*.95;c.lineCap='round';
+ for(const {n,kind,color} of anim.rays){
+  const x=T*(col(n)+.5),y=T*(row(n)+.5);
+  c.beginPath();
+  if(kind==='h'||kind==='cross'){c.moveTo(x*(1-reach),y);c.lineTo(x+(980-x)*reach,y)}
+  if(kind==='v'||kind==='cross'){c.moveTo(x,y*(1-reach));c.lineTo(x,y+(980-y)*reach)}
+  if(kind==='all'){
+   for(const j of anim.hits)if(r.b[j].t===color){
+    const u=(col(j)-col(n))*T*reach,v=(row(j)-row(n))*T*reach;
+    c.moveTo(x,y);c.quadraticCurveTo(x+.5*u-v*.15,y+.5*v+u*.15,x+u,y+v)
+   }
+  }
+  if(kind==='burst'||kind==='spell'){
+   const radius=25+205*reach;c.arc(x,y,radius,0,Math.PI*2);
+   for(let j=0;j<12;j++){
+    const a=j*Math.PI/6+reach*.4;
+    light(c,x+Math.cos(a)*radius,y+Math.sin(a)*radius,22)
+   }
+  }
+  const tint=kind==='spell'?'#69efc8':kind==='all'?palette[color]:'#ffc758';
+  for(const [w,t] of [[44,tint+'33'],[19,tint+'8a'],[5,'#fffada']]){
+   c.lineWidth=kind==='all'?w*.42:w;c.strokeStyle=t;c.stroke()
+  }
+ }
+ c.restore()
+}
+function spellArea(n){
+ if(!has(5))return around(n);
+ return ids.filter(j=>row(n)===row(j)||col(n)===col(j)||dist(n,j)<=2)
 }
 function draw(time){
- const c=ctx,phase=Math.sin(time*.006),p=anim?.p||0;
+ const c=ctx,phase=reduced?0:Math.sin(time*.006),p=anim?.p||0;
+ const aim=focus>=0?focus:hover,targets=armed&&aim>=0?spellArea(aim):[];
  c.clearRect(0,0,980,980);
  for(const i of ids){
-  const x=T*col(i),y=T*row(i);
-  c.fillStyle=i%2?'#01161766':'#15433844';c.fillRect(x,y,T,T);
-  c.strokeStyle='#cbe5bb22';c.lineWidth=1.6;c.strokeRect(x,y,T,T);
-  if(i===selected||hint.includes(i)||i===focus){
-   c.fillStyle=i===selected?'#fff0974d':'#dfffca1a';c.fillRect(x+4,y+4,T-8,T-8);
-   c.strokeStyle=i===focus?'#96f5e1':i===selected?'#ffe6a0':'#e7ffbd9c';c.lineWidth=4;c.strokeRect(x+6,y+6,T-12,T-12)
+  const x=T*col(i),y=T*row(i),preview=targets.includes(i);
+  c.drawImage(stones[r.thorns.includes(i)?2:i%2],x,y);
+  if(i===selected||hint.includes(i)||i===focus||preview){
+   c.save();c.translate(x,y);
+   c.fillStyle=i===selected?'#fff0974d':preview?'#7effbf42':'#dfffca1a';c.fill(stonePath);
+   c.strokeStyle=i===focus?'#96f5e1':i===selected?'#ffe6a0':preview?'#8bffca':'#e7ffbd9c';
+   c.lineWidth=preview?4:6;c.stroke(stonePath);c.restore()
   }
-  if(r.thorns.includes(i)){c.fillStyle='#87163366';c.fillRect(x,y,T,T)}
  }
  for(const i of ids){
   const {t,s}=r.b[i];
   let x=col(i)+.5,y=row(i)+.5,z=1;
-  if(anim?.kind==='swap'&&(i===anim.i||i===anim.j)){
+  if(!reduced&&anim?.kind==='swap'&&(i===anim.i||i===anim.j)){
    const j=i===anim.i?anim.j:anim.i;
    let ease=p*p*(3-2*p);x+=(col(j)-col(i))*ease;y+=(row(j)-row(i))*ease
   }
-  if(anim?.kind==='drop'&&anim.fall[i])y-=anim.fall[i]*(1-p*p)+Math.sin(Math.PI*p)*-.15;
-  if(anim?.kind==='pop'&&anim.hits.has(i))z=1-p*p+.14*Math.sin(Math.PI*p);
+  if(!reduced&&anim?.kind==='drop'&&anim.fall[i]){
+   const u=Math.min(1,p/.81),landing=Math.sin(Math.max(0,p-.81)/.19*Math.PI);
+   y-=anim.fall[i]*(1-u*u)+landing*.05;z+=.04*landing
+  }
+  if(!reduced&&anim?.kind==='pop'&&anim.hits.has(i))z=1-p*p+.14*Math.sin(Math.PI*p);
   if(i===selected||hint.includes(i))z*=1.04+phase*.06;
   c.save();c.translate(x*T,y*T);c.scale(z,z);
   if(s){
-   c.save();c.strokeStyle='#ffd781';c.fillStyle='#e3b85742';c.lineWidth=5;
-   c.shadowColor='#ffad17';c.shadowBlur=14;
-   c.beginPath();c.arc(0,0,61+phase*2,0,Math.PI*2);c.fill();c.stroke();
-   for(let h=0;h<4;h++){
-    c.rotate(Math.PI/2);
-    if((s==='h'&&h%2===0)||(s==='v'&&h%2===1)||s==='cross'){
-     c.beginPath();c.moveTo(-17,-46);c.lineTo(0,-65);c.lineTo(17,-46);c.stroke()
-    }
-   }
-   c.restore()
+   c.save();c.rotate(reduced?0:time*.00065);c.drawImage(aura,-90,-90);c.restore();
+   const angle=reduced?-2:time*.002;
+   light(c,61*Math.cos(angle),61*Math.sin(angle),14+phase*3)
   }
-  const w=r.thorns.includes(i)?97:s?99:120;
-  c.shadowColor='#001010b0';c.shadowBlur=9;c.shadowOffsetY=6;
-  c.drawImage(emblems[t],-w/2,-w/2,w,w);
-  c.shadowBlur=c.shadowOffsetY=0;
+  const w=r.thorns.includes(i)?132:s?136:164;
+  c.drawImage(blossoms[t],-w/2,-w/2,w,w);
+  const gleam=(time+i*2639)%13500;
+  if(gleam<760&&!reduced&&!busy){
+   const shine=Math.sin(gleam/760*Math.PI);
+   light(c,-21+gleam/60,-25,14*shine)
+  }
   if(s){
    c.fillStyle='#432e17';c.beginPath();c.arc(37,36,23,0,7);c.fill();c.strokeStyle='#ffdc78';c.lineWidth=3;c.stroke();
    c.save();c.translate(37,36);c.strokeStyle='#fff4a8';c.lineWidth=3.5;c.lineCap='round';
@@ -292,11 +343,26 @@ function draw(time){
   c.restore()
  }
  for(const n of r.thorns)c.drawImage(emblems[6],T*col(n)-8,T*row(n)-8,T+16,T+16);
- for(const f of flakes){
-  c.save();c.translate(f.x,f.y);c.rotate(f.life*6);c.globalAlpha=Math.max(f.life,0);c.fillStyle=f.color;c.fillRect(-f.w,-f.w*.45,2*f.w,f.w);c.restore();
-  f.x+=f.vx;f.y+=f.vy;f.vy+=.17;f.life-=.033
+ if(anim?.kind==='pop'&&!reduced){
+  c.save();
+  for(const i of anim.hits){
+   const x=(col(i)+.5)*T,y=(row(i)+.5)*T;
+   c.globalAlpha=.72*Math.sin(Math.PI*p);
+   c.lineWidth=6*(1-p)+1;c.strokeStyle=palette[r.b[i].t];
+   c.beginPath();c.arc(x,y,28+48*p,0,2*Math.PI);c.stroke();
+   light(c,x,y,40*Math.sin(p*Math.PI))
+  }
+  c.restore();rays(c,p)
  }
- flakes=flakes.filter(f=>f.life>0)
+ for(const f of flakes){
+  const u=Math.max(0,(time-f.at)/f.life);
+  if(u>=1)continue;
+  const travel=1-(1-u)**2,w=f.w*(1-u*u);
+  c.save();c.translate(f.x+f.vx*travel,f.y+f.vy*travel+128*u*u);
+  c.rotate(f.star?u:f.vx+u*5);c.scale(w,w);c.globalAlpha=Math.min(1,(1-u)*2);
+  c.fillStyle=f.color;c.fill(f.star?sparkle:petal);c.restore()
+ }
+ flakes=flakes.filter(f=>time-f.at<f.life)
 }
 const dust=$('dust'),dc=dust.getContext('2d');
 const stars=Array.from({length:74},()=>[Math.random(),Math.random(),Math.random()*9]);
@@ -313,7 +379,7 @@ function frame(now){
    dc.beginPath();dc.arc(x*innerWidth+Math.sin(now*.0003+a)*35,((y-now*.000013*(1+a*.1))%1+1)%1*innerHeight,1+a*.1,0,7);dc.fill()
   }
  }
- if(!playing||modal.open)return;
+ if(!playing||visiting||modal.open)return;
  if(anim){
   anim.p=Math.min(1,(now-anim.at)/anim.duration);
   if(anim.p>=1){const done=anim.resolve;anim=null;done();return}
@@ -335,14 +401,16 @@ function pick(i){
  selected=i===selected?-1:i;tone(520,.07,.03)
 }
 board.onpointerdown=e=>{
- if(!e.isPrimary||busy||e.button!==0)return;
+ if(visiting||!playing||modal.open||!e.isPrimary||busy||e.button!==0)return;
  const i=at(e);if(i<0)return;
- drag={i,x:e.clientX,y:e.clientY,id:e.pointerId};
+ hover=i;drag={i,x:e.clientX,y:e.clientY,id:e.pointerId};
  board.setPointerCapture(e.pointerId);focus=-1
 };
-board.onpointercancel=()=>drag=null;
+board.onpointercancel=()=>{drag=null;hover=-1};
+board.onpointermove=e=>{if(armed&&!busy&&!visiting){focus=-1;hover=at(e)}};
+board.onpointerleave=()=>hover=-1;
 board.onpointerup=e=>{
- if(!drag||drag.id!==e.pointerId)return;
+ if(visiting||modal.open||!drag||drag.id!==e.pointerId)return;
  const {i,x,y}=drag;drag=null;
  const dx=e.clientX-x,dy=e.clientY-y;
  if(armed||Math.max(Math.abs(dx),Math.abs(dy))<board.clientWidth/N*.24){pick(at(e));return}
@@ -350,7 +418,7 @@ board.onpointerup=e=>{
  if(j>=0&&j<49&&dist(i,j)===1){if(!r.moves)toast('Utilise Éclosion');else turn(i,j)}
 };
 board.onkeydown=e=>{
- if(busy)return;
+ if(busy||visiting)return;
  if(focus<0)focus=24;
  let d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7}[e.key];
  if(d){
@@ -360,7 +428,7 @@ board.onkeydown=e=>{
 };
 board.onblur=()=>focus=-1;
 $('magic').onclick=()=>{
- if(busy)return;
+ if(busy||visiting)return;
  if(r.charge<cap()){toast('Récolte encore '+(cap()-r.charge)+' plantes');return}
  selected=-1;hint=[];armed=!armed;hud();tone(650,.12)
 };
@@ -380,21 +448,48 @@ function choice(item,fn,extra=''){
  if(fn)return button(html,fn,'choice');
  const card=document.createElement('div');card.className='choice';card.innerHTML=html;modal.append(card)
 }
+// Preserve the draft, its scroll position and all event handlers during a visit.
+function visitGrove(){
+ if(visiting||busy||!window.Grove)return;
+ const fromPanel=modal.open,scroll=modal.scrollTop;
+ visiting=true;drag=null;hint=[];
+ if(fromPanel)modal.close();
+ window.Grove.open(()=>{
+  visiting=false;idle=performance.now();
+  if(fromPanel){
+   modal.showModal();modal.scrollTop=scroll;
+   const visit=modal.querySelector('[data-grove-open]');
+   visit.textContent=window.Grove.label();
+   visit.focus?.({preventScroll:true})
+  }else updateMenu()
+ })
+}
+function showGrove(reward=false){
+ if(!window.Grove)return;
+ if(reward&&r.groveReward){
+  const summary=document.createElement('p');
+  summary.className='harvest';summary.textContent=r.groveReward;modal.append(summary)
+ }
+ const visit=button('',visitGrove,'grove-link');
+ visit.textContent=window.Grove.label();visit.setAttribute('data-grove-open','')
+}
 function draft(){
- panel('Clairière '+(r.level+1)+' franchie · +'+(r.hard?2:1)+' graine'+(r.hard?'s':''),'Choisis une relique','<p>Son pouvoir t’accompagne jusqu’à la fin de la traversée.</p>',false);
+ panel('Clairière '+(r.level+1)+' franchie · +'+(r.hard?2:1)+' graine'+(r.hard?'s':''),'Choisis une relique','<p>Ta relique restera active jusqu’à la fin de la traversée.</p>',false);
+ showGrove(true);
  r.choices.forEach(i=>choice(relics[i],()=>{r.relics.push(i);r.level++;enter()}));
  button('Retour au titre',menu,'sub')
 }
 function end(){
  const won=r.status==='won';
  panel(won?'Les sept clairières':'Clairière '+(r.level+1)+' sur sept',won?'Le bois s’éveille':'La nuit retombe',
- '<p>'+(won?'La lumière coule à nouveau dans les racines. Le mode Éclipse est accessible depuis le titre.':'Tu n’as plus de coups. Le jardin conserve tes graines pour ta prochaine tentative.')+'</p><p><strong>'+r.score+' points · '+r.earned+' graine'+(r.earned>1?'s':'')+'</strong></p>',false);
+ '<p>'+(won?'La lumière coule à nouveau dans les racines. Le mode Éclipse est accessible depuis le titre.':'Tu n’as plus de coups. Tes graines et ton jardin t’attendront à la prochaine tentative.')+'</p><p><strong>'+r.score+' points · '+r.earned+' graine'+(r.earned>1?'s':'')+'</strong></p>',false);
+ showGrove(won);
  const hard=r.hard;
  button('Recommencer',()=>start(hard));
  button('Retour au titre',()=>{data.run=r=null;save();menu()},'sub')
 }
 function garden(){
- panel(data.seeds+' graine'+(data.seeds>1?'s':'')+' en réserve','Le jardin','<p>Chaque clairière franchie donne des graines. Les améliorations sont permanentes et prennent effet à la prochaine entrée dans une clairière.</p>');
+ panel(data.seeds+' graine'+(data.seeds>1?'s':'')+' en réserve','La pépinière','<p>Chaque clairière franchie donne des graines. Les améliorations sont permanentes et prennent effet à la prochaine entrée dans une clairière.</p>');
  perks.forEach((v,i)=>{
   const rank=data.perks[i],max=rank>=v[3],cost=2+2*rank;
   const buy=choice(v,()=>{
@@ -405,7 +500,9 @@ function garden(){
  button('Retour',()=>modal.close(),'sub')
 }
 function updateMenu(){
- $('garden').textContent='Jardin · '+data.seeds+' graine'+(data.seeds>1?'s':'');
+ $('visit-grove').hidden=!window.Grove;
+ $('visit-grove').textContent=window.Grove?.label()||'Mon jardin';
+ $('garden').textContent='Pépinière · '+data.seeds+' graine'+(data.seeds>1?'s':'');
  $('best').textContent=!storage?'Sauvegarde indisponible sur ce navigateur':data.best?'Record · '+data.best+' / 7 clairières · '+data.wins+' victoire'+(data.wins>1?'s':''):'';
  $('saga').textContent=r?'La lisière garde la trace de tes pas.':'Sept clairières dorment sous les ronces. Rends la lumière au cœur du bois.';
  const startBox=$('start');startBox.innerHTML='';
@@ -426,25 +523,26 @@ function menu(){
  $('pause').hidden=$('play').hidden=true;$('menu').hidden=false;updateMenu()
 }
 $('pause').onclick=()=>{
- if(busy)return;
+ if(busy||visiting)return;
  panel('Clairière '+(r.level+1),'Pause','<p>'+r.score+' points · '+(storage?'Progression sauvegardée':'Sauvegarde indisponible')+'</p>');
- button('Reprendre',()=>modal.close());button('Retour au titre',menu,'sub');button('Abandonner',abandon,'sub')
+ button('Reprendre',()=>modal.close());showGrove();button('Retour au titre',menu,'sub');button('Abandonner',abandon,'sub')
 };
 $('garden').onclick=garden;
+$('visit-grove').onclick=visitGrove;
 $('relics').onclick=()=>{
- if(busy)return;
+ if(busy||visiting)return;
  panel('Traversée','Reliques',r.relics.length?'':'<p>Franchis une clairière pour choisir une relique parmi trois.</p>');
  r.relics.forEach(i=>choice(relics[i]));
  button('Retour',()=>modal.close(),'sub')
 };
 $('help').onclick=()=>{
- if(busy)return;
+ if(busy||visiting)return;
  panel('Guide du bois','Comment jouer',
  '<p class="rule"><strong>Récolte.</strong> Glisse une plante ou touche deux voisines pour les échanger. Au clavier, utilise les flèches et Entrée. Aligne au moins trois plantes en ligne ou en colonne. Un échange sans effet ne coûte rien.</p>'+
  '<p class="rule"><strong>Clairières.</strong> Remplis les jauges avant de manquer de coups. Récolte compte toutes les plantes. Les ronces cèdent quand tu récoltes dessus ou juste à côté.</p>'+
  '<p class="rule"><strong>Floraisons.</strong> Aligne quatre plantes pour un rayon, cinq pour effacer une espèce, un T ou un L pour une explosion. Échange une plante cerclée d’or avec une voisine pour déclencher son pouvoir.</p>'+
  '<p class="rule"><strong>Éclosion.</strong> La récolte charge ce sort. Une fois prêt, touche son bouton puis une case pour faire exploser un carré de 3 × 3 sans dépenser de coup.</p>'+
- '<p class="rule"><strong>Jardin.</strong> Traverse les sept clairières. Tes reliques durent une traversée. Les graines obtenues permettent de renforcer le jardin pour toujours.</p>');
+ '<p class="rule"><strong>Jardin.</strong> La rosée et les lucioles servent à aménager le jardin. Garde trois coups pour gagner une luciole de plus. La pépinière échange tes graines contre des talents permanents.</p>');
  button('Compris',()=>modal.close())
 };
 function soundIcon(){
@@ -452,6 +550,6 @@ function soundIcon(){
  $('sound').setAttribute('aria-pressed',String(data.sound))
 }
 $('sound').onclick=()=>{data.sound=!data.sound;soundIcon();if(!busy)save();tone(420)};
-window.addEventListener('keydown',e=>{if(e.key==='Escape'&&playing&&!modal.open&&!busy){e.preventDefault();if(armed){armed=false;hud()}else $('pause').click()}});
+window.addEventListener('keydown',e=>{if(!visiting&&e.key==='Escape'&&playing&&!modal.open&&!busy){e.preventDefault();if(armed){armed=false;hud()}else $('pause').click()}});
 if(r&&['won','lost'].includes(r.status)){data.run=r=null;save()}
 soundIcon();menu();requestAnimationFrame(frame);
