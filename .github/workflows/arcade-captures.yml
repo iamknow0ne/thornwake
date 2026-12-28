@@ -2,9 +2,7 @@ name: Arcade screenshots
 on:
   release:
     types: [published]
-  workflow_run:
-    workflows: ["pages build and deployment"]
-    types: [completed]
+  push:
     branches: [main]
   workflow_dispatch:
     inputs:
@@ -22,12 +20,24 @@ jobs:
   capture:
     if: github.repository == 'iamknow0ne/thornwake' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request' && github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 10
+    permissions: {actions: read}
     steps:
       - name: Prepare isolated browser
         run: |
           npm install --no-audit --ignore-scripts --no-fund --save-exact playwright@1.66.1
           npx playwright install chromium --only-shell
+      - name: Wait for the matching GitHub Pages build
+        if: github.event_name == 'push'
+        run: |
+          for i in {1..30}; do
+            result=$(gh run list -R "$GITHUB_REPOSITORY" -c "$GITHUB_SHA" --json name,conclusion --jq '.[] | select(.name=="pages build and deployment") | .conclusion' | head -1)
+            if [ "$result" = success ]; then exit 0; fi
+            sleep 10
+          done
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: Play the deployed web build
         run: |
           cat > run.cjs <<'ARCADE'
@@ -44,7 +54,7 @@ jobs:
            try{
             fs.mkdirSync(out,{recursive:true})
             const p=await b.newPage({...options,locale:'fr-FR',serviceWorkers:'block'})
-            p.setDefaultTimeout(260000)
+            p.setDefaultTimeout(25000)
             if(game==='skate')p.on('console',m=>{if(m.type()==='error')console.log(m.text().slice(0,200))})
             if(mesa)console.log(await p.evaluate(()=>{const gl=document.createElement('canvas').getContext('webgl2');if(!gl)throw Error('Missing WebGL2');return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)}))
             p.on('pageerror',err=>console.error(err.message.slice(0,200)))
@@ -73,6 +83,39 @@ jobs:
            await p.locator('#board').click()
            await wait(6);await shot(4)
           })({game,p,wait,shot,key})
+           await (async({game,b})=>{
+            const mobile=await b.newPage({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true,locale:'fr-FR'})
+            const failures=[]
+            mobile.on('pageerror',e=>failures.push(e.message))
+            mobile.setDefaultTimeout(18000)
+            await mobile.goto('https://iamknow0ne.github.io/'+game+'/',{waitUntil:'load'})
+            if(game==='brinebound'){
+             await mobile.getByRole('button',{name:'Comment jouer'}).waitFor()
+             await mobile.touchscreen.tap(195,380)
+             await mobile.waitForFunction(()=>s.shots===1&&!flight)
+             await mobile.reload()
+             await mobile.waitForFunction(()=>s.shots===1)
+            }else if(game==='heliograph'){
+             await mobile.locator('[data-id="fire"]').tap()
+             await mobile.waitForFunction(()=>s.money>0)
+             await mobile.getByRole('button',{name:/Impulsion solaire/}).waitFor()
+             await mobile.reload()
+             await mobile.waitForFunction(()=>s.money>0)
+            }else{
+             await mobile.getByRole('button',{name:'Entrer dans le bois'}).tap()
+             const box=await mobile.locator('#board').boundingBox()
+             const pair=await mobile.evaluate(()=>possible())
+             for(const k of pair)await mobile.touchscreen.tap(box.x+(k%7+.5)*box.width/7,box.y+(Math.floor(k/7)+.5)*box.height/7)
+             await mobile.waitForFunction(()=>!busy&&r.moves<12)
+             await mobile.reload()
+             await mobile.getByRole('button',{name:/Reprendre/}).tap()
+             await mobile.waitForFunction(()=>r.moves<12)
+            }
+            if(await mobile.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2))throw Error('Horizontal overflow')
+            if(failures.length)throw Error(failures.join(' '))
+            console.log(game,'touch and reload passed')
+            await mobile.close()
+           })({game,b})
            }finally{await b.close()}
           })().catch(err=>{console.error(err);process.exitCode=1})
           ARCADE
