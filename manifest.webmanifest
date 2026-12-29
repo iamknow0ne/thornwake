@@ -1,0 +1,35 @@
+{
+  "name": "Thornwake",
+  "short_name": "Thornwake",
+  "theme_color": "#061c1d",
+  "background_color": "#061c1d",
+  "display": "standalone",
+  "id": "/thornwake/",
+  "scope": "./",
+  "start_url": "./",
+  "icons": [
+    {
+      "src": "home-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "home-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "home-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "Libère sept clairières. Dépense la rosée et les lucioles de ta récolte pour faire grandir ton jardin et accueillir ses habitants.",
+  "lang": "fr",
+  "categories": [
+    "games"
+  ]
+}
